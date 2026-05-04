@@ -1,0 +1,17 @@
+.{
+    .name = .spot,
+
+    .version = "0.0.0",
+
+    .fingerprint = 0xb9327a73e0ca5a61,
+
+    .minimum_zig_version = "0.16.0",
+
+    .dependencies = .{},
+
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
