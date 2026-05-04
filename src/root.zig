@@ -18,19 +18,34 @@ test "basic add functionality" {
 }
 
 pub fn colorize(reader: *Io.Reader, writer: *Io.Writer, target: []const u8) !void {
-    var buf: [4096]u8 = undefined;
+    var buf: [4096]u8 = .{0} ** 4096;
 
+    var eof = false;
     while (true) {
-        reader.readSliceAll(&buf) catch |err| {
-            if (err == error.EndOfStream) break;
-            std.log.err("err: {s}", .{@errorName(err)});
+        const b_read = reader.readSliceShort(&buf) catch |err| {
+            if (err == error.EndOfStream) {
+                eof = !eof;
+                break;
+            } else {
+                break;
+            }
         };
-        try writer.print("buf: {s}", .{buf});
-        const s = std.mem.indexOf(u8, &buf, target);
-        if (s) |index| {
-            try writer.print("{s}", .{buf[0..index]});
-            try writer.print("\x1b[1;31m{s}\x1b[m", .{buf[index .. index + target.len]});
-            try writer.print("{s}", .{buf[index + target.len ..]});
+
+        if (b_read == 0) break;
+        var i: usize = 0;
+        while (std.mem.indexOf(u8, buf[i..b_read], target)) |relative_index| {
+            const abs_index = i + relative_index;
+            try writer.print("{s}", .{buf[i..abs_index]});
+            try writer.print("\x1b[1;31m{s}\x1b[m", .{buf[abs_index .. abs_index + target.len]});
+            i = abs_index + target.len;
         }
+        std.log.info("i == {d}", .{i});
+        if (i == 0) {
+            try writer.print("{s}", .{buf});
+        } else try writer.print("{s}", .{buf[i..b_read]});
+
+        std.log.info("currend end: {d}", .{b_read});
+
+        if (eof) break;
     }
 }
