@@ -1,23 +1,22 @@
-//! By convention, root.zig is the root source file when making a package.
 const std = @import("std");
 const Io = std.Io;
 
-/// This is a documentation comment to explain the `printAnotherMessage` function below.
-///
-/// Accepting an `Io.Writer` instance is a handy way to write reusable code.
-pub fn printAnotherMessage(writer: *Io.Writer) Io.Writer.Error!void {
-    try writer.print("Run `zig build test` to run the tests.\n", .{});
+const Mark = struct {
+    idx: usize,
+    len: usize,
+};
+
+fn find(haystack: []const u8, needle: []const [:0]const u8) ?Mark {
+    var idx: ?Mark = null;
+    for (needle) |target| {
+        if (std.mem.indexOf(u8, haystack, target)) |i| {
+            idx = if (idx) |id| (if (i < id.idx) .{ .idx = i, .len = target.len } else id) else .{ .idx = i, .len = target.len };
+        }
+    }
+    return idx;
 }
 
-pub fn add(a: i32, b: i32) i32 {
-    return a + b;
-}
-
-test "basic add functionality" {
-    try std.testing.expect(add(3, 7) == 10);
-}
-
-pub fn colorize(reader: *Io.Reader, writer: *Io.Writer, target: []const u8) !void {
+pub fn colorize(reader: *Io.Reader, writer: *Io.Writer, target: []const [:0]const u8) !void {
     var buf: [4096]u8 = .{0} ** 4096;
 
     var eof = false;
@@ -33,11 +32,12 @@ pub fn colorize(reader: *Io.Reader, writer: *Io.Writer, target: []const u8) !voi
 
         if (b_read == 0) break;
         var i: usize = 0;
-        while (std.mem.indexOf(u8, buf[i..b_read], target)) |relative_index| {
+        while (find(buf[i..b_read], target)) |mark| {
+            const relative_index = mark.idx;
             const abs_index = i + relative_index;
             try writer.print("{s}", .{buf[i..abs_index]});
-            try writer.print("\x1b[1;31m{s}\x1b[m", .{buf[abs_index .. abs_index + target.len]});
-            i = abs_index + target.len;
+            try writer.print("\x1b[1;31m{s}\x1b[m", .{buf[abs_index .. abs_index + mark.len]});
+            i = abs_index + mark.len;
         }
         std.log.info("i == {d}", .{i});
         if (i == 0) {
